@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/site.css?v=20261128192206" />
+  <link rel="stylesheet" href="css/site.css?v=20261128195028" />
 </head>
 <body data-cabecalho="solido" class="fundo-site font-sans text-ink antialiased">
   <div id="progresso" aria-hidden="true"></div>
@@ -43,17 +43,24 @@
       <img src="img/wordmark-branco.png" alt="XBEAUTY Consultoria e Gestão" width="900" height="164" class="h-8 w-auto" />
       <button id="menu-close" type="button" aria-label="Fechar menu" class="flex h-11 w-11 items-center justify-center rounded-full text-3xl leading-none hover:bg-white/10">×</button>
     </div>
-    <nav aria-label="Menu principal" class="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center gap-1 px-5 sm:px-8">
-      <a href="index.html#inicio" class="menu-link">Início</a>
-      <a href="index.html#sobre" class="menu-link">Quem somos</a>
-      <a href="index.html#historia" class="menu-link">Nossa história</a>
-      <a href="index.html#solucoes" class="menu-link">Soluções</a>
-      <a href="index.html#missao" class="menu-link">Propósito</a>
-      <a href="index.html#calculadora" class="menu-link">Calculadora grátis</a>
-      <a href="index.html#contato" class="menu-link">Contato</a>
-    </nav>
-    <div class="mx-auto w-full max-w-7xl px-5 pb-10 sm:px-8">
-      <button type="button" data-open-audit class="rounded-full bg-flame px-7 py-3.5 text-sm font-bold uppercase tracking-wider text-white hover:bg-ember">Solicitar análise documental gratuita</button>
+    <div class="menu-corpo mx-auto grid w-full max-w-7xl flex-1 items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1.35fr_1fr] lg:gap-20">
+      <nav aria-label="Menu principal" class="menu-nav">
+        <p class="menu-rotulo">Navegue pelo site</p>
+        <a href="index.html#sobre" class="menu-link"><span class="menu-num">01</span><span class="menu-txt">Quem somos</span><svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="index.html#depoimentos-video" class="menu-link"><span class="menu-num">02</span><span class="menu-txt">Depoimentos</span><svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="index.html#marcas" class="menu-link"><span class="menu-num">03</span><span class="menu-txt">Nossas marcas</span><svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="index.html#solucoes" class="menu-link"><span class="menu-num">04</span><span class="menu-txt">Nossas soluções</span><svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="index.html#calculadora" class="menu-link"><span class="menu-num">05</span><span class="menu-txt">Calculadora de precificação</span><svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </nav>
+      <aside class="menu-lado">
+        <p class="menu-rotulo">Fale com a XBEAUTY</p>
+        <p class="menu-frase">Gestão, blindagem e lucro para o seu salão de beleza.</p>
+        <button type="button" data-open-audit class="menu-cta">Solicitar análise documental gratuita <svg class="menu-seta" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="menu-contatos">
+          <a href="https://wa.me/5521996876205" target="_blank" rel="noopener">WhatsApp · (21) 99687-6205</a>
+          <a href="https://www.instagram.com/xbeautyconsultoriapro/" target="_blank" rel="noopener">Instagram · @xbeautyconsultoriapro</a>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -1280,9 +1287,9 @@
   </div>
 
   
-  <script src="js/config.js?v=20261128101553"></script>
-  <script src="js/pagina.js?v=20261128101553"></script>
-  <script src="js/subpagina.js?v=20261128101553"></script>
-  <script src="js/whats.js?v=20261128101553"></script>
+  <script src="js/config.js?v=20261128195028"></script>
+  <script src="js/pagina.js?v=20261128195028"></script>
+  <script src="js/subpagina.js?v=20261128195028"></script>
+  <script src="js/whats.js?v=20261128195028"></script>
 </body>
 </html>

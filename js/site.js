@@ -64,7 +64,8 @@
   function ondas(canvas, dens) {
     if (!canvas) return;
     var ctx = canvas.getContext("2d"), w, h, dpr, t = 0, vis = true;
-    function size() { dpr = Math.min(window.devicePixelRatio || 1, 2); w = canvas.clientWidth; h = canvas.clientHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    var leve = window.innerWidth < 700; if (leve) dens = Math.round(dens * 0.55);
+    function size() { dpr = leve ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); w = canvas.clientWidth; h = canvas.clientHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     var linhas = [];
     for (var i = 0; i < dens; i++) linhas.push({ fase: i * 0.22, cor: i % 7 === 0 ? "248,96,0" : "255,255,255", a: i % 7 === 0 ? 0.55 : 0.13 + (i % 3) * 0.04 });
     function draw() {
@@ -79,11 +80,20 @@
         }
       });
     }
-    function loop() { if (vis) { t += 0.006; draw(); } requestAnimationFrame(loop); }
+    // ~30 quadros por segundo e só enquanto aparece na tela
+    var ultimo = 0, rodando = false;
+    function loop(ts) {
+      if (!vis || document.hidden) { rodando = false; return; }
+      if (ts - ultimo >= 33) { ultimo = ts; t += 0.012; draw(); }
+      requestAnimationFrame(loop);
+    }
+    function liga() { if (!rodando && vis && !document.hidden) { rodando = true; requestAnimationFrame(loop); } }
+    document.addEventListener("visibilitychange", liga);
     size(); window.addEventListener("resize", size);
-    if (reduz) { draw(); return; }
-    if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; }).observe(canvas);
-    loop();
+    // no celular as ondas ficam paradas (bonitas e sem pesar)
+    if (reduz || leve) { draw(); window.addEventListener("resize", function () { setTimeout(draw, 50); }); return; }
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; liga(); }).observe(canvas);
+    liga();
   }
   ondas($("ondas"), 28);
   ondas($("ondas2"), 18);
@@ -101,7 +111,8 @@
       linha.style.setProperty("--p", p.toFixed(3));
     }
   }
-  window.addEventListener("scroll", aoRolar, { passive: true }); window.addEventListener("resize", aoRolar); aoRolar();
+  var rolando = false;
+  window.addEventListener("scroll", function () { if (rolando) return; rolando = true; requestAnimationFrame(function () { rolando = false; aoRolar(); acende(); }); }, { passive: true }); window.addEventListener("resize", aoRolar); aoRolar();
 
   // Texto que "acende" palavra por palavra conforme a página rola
   var textos = Array.prototype.slice.call(document.querySelectorAll(".texto-scroll"));
@@ -130,7 +141,7 @@
       for (var i = 0; i < el._p.length; i++) el._p[i].classList.toggle("on", i < n);
     });
   }
-  window.addEventListener("scroll", acende, { passive: true }); window.addEventListener("resize", acende); acende();
+  window.addEventListener("resize", acende); acende();
 
   if (temMouse && $("cena")) {
     // profundidade na cena do topo: cada camada anda um pouco com o mouse
