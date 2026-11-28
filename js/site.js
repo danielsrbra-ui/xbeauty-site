@@ -380,26 +380,41 @@
       igTrack.appendChild(card);
       var dot = document.createElement("button");
       dot.type = "button"; dot.className = "dep-dot"; dot.setAttribute("aria-label", "Ir para o depoimento " + (i + 1));
-      dot.addEventListener("click", function () { igTrack.scrollTo({ left: card.offsetLeft - igTrack.offsetLeft - (igTrack.clientWidth - card.clientWidth) / 2, behavior: "smooth" }); });
+      dot.addEventListener("click", function () { igVaiPara(i); });
       igDots.appendChild(dot);
     });
     igSec.classList.remove("hidden");
 
     var cards = igTrack.children;
+    // vai até o vídeo n (alinhado à esquerda; o navegador limita no fim)
+    function igVaiPara(n) {
+      var c = cards[n]; if (!c) return;
+      var alvo = c.offsetLeft - cards[0].offsetLeft;
+      igTrack.scrollTo({ left: Math.max(0, alvo), behavior: "smooth" });
+    }
+    function igFim() { return igTrack.scrollLeft >= igTrack.scrollWidth - igTrack.clientWidth - 6; }
     function igAtual() {
-      var meio = igTrack.scrollLeft + igTrack.clientWidth / 2, idx = 0, best = 1e9;
-      Array.prototype.forEach.call(cards, function (c, k) { var d = Math.abs(c.offsetLeft - igTrack.offsetLeft + c.clientWidth / 2 - meio); if (d < best) { best = d; idx = k; } });
+      if (igFim()) return cards.length - 1;
+      var x = igTrack.scrollLeft + cards[0].offsetLeft, idx = 0, best = 1e9;
+      Array.prototype.forEach.call(cards, function (c, k) { var d = Math.abs(c.offsetLeft - x); if (d < best) { best = d; idx = k; } });
       return idx;
     }
     function igUpdate() {
       var cabe = igTrack.scrollWidth <= igTrack.clientWidth + 4;
       igTrack.classList.toggle("centro", cabe);
       $("ig-prev").classList.toggle("hidden", cabe); $("ig-next").classList.toggle("hidden", cabe);
-      igDots.classList.toggle("hidden", cabe);
+      igDots.classList.toggle("hidden", cabe); $("ig-dica").classList.toggle("hidden", cabe);
       var a = igAtual();
       Array.prototype.forEach.call(igDots.children, function (b, k) { b.classList.toggle("on", k === a); });
     }
-    function igIr(passo) { var alvo = cards[Math.max(0, Math.min(cards.length - 1, igAtual() + passo))]; igDots.children[Array.prototype.indexOf.call(cards, alvo)].click(); }
+    // setas: um vídeo por clique; no fim volta ao primeiro (e vice-versa)
+    function igIr(passo) {
+      if (passo > 0 && igFim()) return igVaiPara(0);
+      if (passo < 0 && igTrack.scrollLeft <= 6) return igVaiPara(cards.length - 1);
+      // primeiro vídeo que começa dentro da área visível
+      var esq = 0; while (esq < cards.length - 1 && cards[esq].offsetLeft - cards[0].offsetLeft < igTrack.scrollLeft - 6) esq++;
+      igVaiPara(Math.max(0, Math.min(cards.length - 1, esq + passo)));
+    }
     $("ig-prev").addEventListener("click", function () { igIr(-1); });
     $("ig-next").addEventListener("click", function () { igIr(1); });
     igTrack.addEventListener("scroll", function () { requestAnimationFrame(igUpdate); }, { passive: true });

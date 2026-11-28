@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/site.css?v=20261128183415" />
+  <link rel="stylesheet" href="css/site.css?v=20261128192206" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -115,10 +115,11 @@
 
         <div class="relative mt-12">
           <div id="ig-track" class="ig-track" tabindex="0" aria-label="Carrossel de vídeos de depoimento"></div>
-          <button type="button" id="ig-prev" aria-label="Depoimento anterior" class="ig-nav left-0 hidden">‹</button>
-          <button type="button" id="ig-next" aria-label="Próximo depoimento" class="ig-nav right-0 hidden">›</button>
+          <button type="button" id="ig-prev" aria-label="Depoimento anterior" class="ig-nav ig-prev hidden"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" id="ig-next" aria-label="Próximo depoimento" class="ig-nav ig-next hidden"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div id="ig-dots" class="mt-6 flex justify-center gap-2.5"></div>
+        <p id="ig-dica" class="mt-3 text-center text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 hidden">Use as setas ou arraste para ver mais</p>
 
         <div class="reveal mt-10 text-center">
           <button type="button" data-open-audit data-magnet class="rounded-full bg-flame px-8 py-4 text-sm font-bold uppercase tracking-wider text-white transition hover:bg-ember">Quero esse resultado no meu salão</button>
@@ -482,7 +483,7 @@
   </div>
 
   <script src="js/config.js?v=20261128101553"></script>
-  <script src="js/site.js?v=20261128101553"></script>
+  <script src="js/site.js?v=20261128192206"></script>
   <script src="js/whats.js?v=20261128101553"></script>
 </body>
 </html>
