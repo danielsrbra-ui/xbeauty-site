@@ -43,4 +43,6 @@ window.XBEAUTY = {
   // São chaves PÚBLICAS (feitas para ficar no site). Nunca cole aqui a "secret key".
   supabaseUrl: "https://liqlstzwfrjbmbobvdey.supabase.co",
   supabaseAnonKey: "sb_publishable_bqZ6WwMR9dorixoFol0dtg_ud31echt",
+  // Endereço da 2ª calculadora (precificação). Vazio = mostra "Em breve".
+  calcPrecificacao: "calculadora-precificacao.html",
 };
