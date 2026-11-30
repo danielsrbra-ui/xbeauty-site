@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/site.css?v=20261129215442" />
+  <link rel="stylesheet" href="css/site.css?v=20261129221736" />
 </head>
 <body data-cabecalho="solido" class="fundo-site font-sans text-ink antialiased">
   <div id="progresso" aria-hidden="true"></div>
@@ -88,17 +88,18 @@
 
         <!-- ETAPA 1: cadastro -->
         <div id="cf-etapa1" class="cf-card">
-          <h2 class="text-xl font-black uppercase sm:text-2xl">Libere sua calculadora</h2>
-          <p class="mt-2 text-sm text-zinc-600">Preencha seus dados. Enviamos um código de 6 dígitos para o seu e-mail para liberar a ferramenta.</p>
+          <h2 id="cf-titulo1" class="text-xl font-black uppercase sm:text-2xl">Libere sua calculadora</h2>
+          <p id="cf-sub1" class="mt-2 text-sm text-zinc-600">Preencha seus dados. Enviamos um código de 6 dígitos para o seu e-mail para liberar a ferramenta.</p>
           <form id="cf-form" class="mt-6 grid gap-4 sm:grid-cols-2" novalidate>
-            <label class="cf-campo sm:col-span-2"><span>Nome completo</span><input name="nome" autocomplete="name" required maxlength="120" /></label>
-            <label class="cf-campo sm:col-span-2"><span>Nome do estabelecimento</span><input name="estabelecimento" autocomplete="organization" required maxlength="120" /></label>
+            <label class="cf-campo cf-so-novo sm:col-span-2"><span>Nome completo</span><input name="nome" autocomplete="name" required maxlength="120" /></label>
+            <label class="cf-campo cf-so-novo sm:col-span-2"><span>Nome do estabelecimento</span><input name="estabelecimento" autocomplete="organization" required maxlength="120" /></label>
             <label class="cf-campo"><span>E-mail pessoal</span><input name="email" type="email" inputmode="email" autocomplete="email" required maxlength="160" /></label>
-            <label class="cf-campo"><span>WhatsApp com DDD</span><input name="whatsapp" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(00) 00000-0000" required maxlength="15" /></label>
-            <label class="cf-check sm:col-span-2"><input type="checkbox" name="lgpd" required /><span>Autorizo a XBEAUTY a usar meus dados para enviar o código de verificação e falar comigo por e-mail e WhatsApp sobre o resultado do cálculo, conforme a <a href="politica-de-privacidade.html" target="_blank" class="font-bold text-flame underline">Política de Privacidade</a> (LGPD).</span></label>
+            <label class="cf-campo cf-so-novo"><span>WhatsApp com DDD</span><input name="whatsapp" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(00) 00000-0000" required maxlength="15" /></label>
+            <label class="cf-check cf-so-novo sm:col-span-2"><input type="checkbox" name="lgpd" required /><span>Autorizo a XBEAUTY a usar meus dados para enviar o código de verificação e falar comigo por e-mail e WhatsApp sobre o resultado do cálculo, conforme a <a href="politica-de-privacidade.html" target="_blank" class="font-bold text-flame underline">Política de Privacidade</a> (LGPD).</span></label>
             <p id="cf-erro1" class="cf-erro sm:col-span-2" role="alert"></p>
             <button type="submit" id="cf-enviar" class="cf-btn sm:col-span-2">Receber código de liberação</button>
           </form>
+          <p class="mt-5 text-center text-sm text-zinc-600"><span id="cf-modo-txt">Já usou a calculadora e salvou o seu cálculo?</span> <button type="button" id="cf-modo" class="cf-link">Entrar só com o e-mail</button></p>
         </div>
 
         <!-- ETAPA 2: código -->
@@ -128,6 +129,8 @@
               <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <label class="cf-campo"><span>Quantos dias por mês o salão abre?</span><input id="cf-dias" type="number" inputmode="numeric" min="1" max="31" placeholder="ex.: 22 ou 26" /></label>
                 <label class="cf-campo"><span>Quantas cadeiras / estações de atendimento?</span><input id="cf-cadeiras" type="number" inputmode="numeric" min="1" max="200" placeholder="ex.: 6" /></label>
+                <label class="cf-campo"><span>Quantos profissionais atendem no salão?</span><input id="cf-profissionais" type="number" inputmode="numeric" min="1" max="300" placeholder="ex.: 5" /></label>
+                <label class="cf-campo"><span>Quantas horas por dia o salão fica aberto?</span><input id="cf-horas" type="number" inputmode="decimal" min="1" max="24" step="0.5" placeholder="ex.: 9" /></label>
               </div>
             </div>
             <p id="cf-erro3" class="cf-erro mt-4" role="alert"></p>
@@ -138,16 +141,30 @@
           <div id="cf-resultado" class="hidden pt-10" tabindex="-1">
             <h2 class="text-2xl font-black uppercase sm:text-3xl">Seu raio-x de <span class="text-flame">custo fixo</span></h2>
             <div class="mt-6 grid gap-4 sm:grid-cols-2">
-              <div class="cf-kpi destaque"><span>Custo fixo mensal total</span><b id="r-total"></b></div>
+              <div class="cf-kpi destaque sm:col-span-2"><span>Custo fixo mensal total</span><b id="r-total"></b></div>
+              <div class="cf-kpi cf-kpi-hora sm:col-span-2"><span>Custo da hora de cada cadeira</span><b id="r-hora"></b><small id="r-hora-txt"></small></div>
               <div class="cf-kpi"><span>Custo diário de porta aberta</span><b id="r-dia"></b><small>Quanto o salão precisa gerar de margem por dia só para empatar.</small></div>
               <div class="cf-kpi"><span>Custo fixo por cadeira/estação</span><b id="r-cadeira"></b></div>
-              <div class="cf-kpi"><span>Projeção anual de custo fixo</span><b id="r-ano"></b></div>
+              <div class="cf-kpi sm:col-span-2"><span>Projeção anual de custo fixo</span><b id="r-ano"></b></div>
             </div>
             <div class="cf-card mt-6">
               <h3 class="text-base font-black uppercase">Onde está o peso do seu custo fixo</h3>
               <div id="r-grafico" class="mt-5 space-y-3"></div>
             </div>
             <div id="r-alertas" class="mt-6 space-y-3"></div>
+            <div class="cf-card cf-proximo mt-6">
+              <h3 class="text-lg font-black uppercase">Guarde o seu cálculo</h3>
+              <p class="mt-2 text-sm text-zinc-600">Salve os seus números no seu cadastro. Quando voltar, é só entrar com o mesmo e-mail que tudo estará preenchido para você atualizar.</p>
+              <button type="button" id="r-salvar" class="cf-btn mt-4 w-full sm:w-auto">Salvar no meu cadastro</button>
+              <p id="r-salvo" class="cf-ok mt-3" role="status"></p>
+              <div class="cf-prox-box mt-6">
+                <p class="text-xs font-black uppercase tracking-[0.2em] text-flame">Próxima etapa</p>
+                <h4 class="mt-1 text-base font-black uppercase">Calculadora de Precificação</h4>
+                <p class="mt-1 text-sm text-zinc-600">Com o custo da hora de cada cadeira (<b id="r-hora-prox"></b>), a próxima calculadora mostra o preço certo de cada serviço.</p>
+                <a id="r-proxima" href="#" class="cf-btn mt-4 hidden">Ir para a Calculadora de Precificação</a>
+                <p id="r-proxima-breve" class="cf-breve mt-3">Em breve aqui no site. Salve o seu cálculo para usar estes números nela.</p>
+              </div>
+            </div>
             <div class="cf-card cf-cta mt-6">
               <h3 class="text-lg font-black uppercase">Próximo passo: transformar esse número em lucro</h3>
               <p class="mt-2 text-sm text-zinc-300">Com o Diagnóstico X, um especialista da XBEAUTY analisa seus números, sua precificação e sua margem e mostra onde o salão está perdendo dinheiro.</p>
@@ -229,9 +246,9 @@
   </div>
 
   
-  <script src="js/config.js?v=20261129215442"></script>
-  <script src="js/pagina.js?v=20261129215442"></script>
-  <script src="js/custo-fixo.js?v=20261129215442"></script>
-  <script src="js/whats.js?v=20261129215442"></script>
+  <script src="js/config.js?v=20261129221736"></script>
+  <script src="js/pagina.js?v=20261129221736"></script>
+  <script src="js/custo-fixo.js?v=20261129221736"></script>
+  <script src="js/whats.js?v=20261129221736"></script>
 </body>
 </html>
