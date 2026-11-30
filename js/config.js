@@ -38,4 +38,9 @@ window.XBEAUTY = {
   depoimentos: [
     // { nome: "Nome do cliente", salao: "Nome do salão • cidade", frase: "O que mudou...", youtube: "dQw4w9WgXcQ" },
   ],
+
+  // CALCULADORA DE CUSTO FIXO — banco de contatos (Supabase, projeto "xbeauty").
+  // São chaves PÚBLICAS (feitas para ficar no site). Nunca cole aqui a "secret key".
+  supabaseUrl: "https://liqlstzwfrjbmbobvdey.supabase.co",
+  supabaseAnonKey: "sb_publishable_bqZ6WwMR9dorixoFol0dtg_ud31echt",
 };

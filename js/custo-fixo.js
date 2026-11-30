@@ -1,0 +1,282 @@
+/* Calculadora de Custo Fixo XBEAUTY
+   Cadastro -> código por e-mail (Supabase Auth) -> calculadora -> resultado.
+   Os contatos ficam na tabela "leads" do Supabase (config.js: supabaseUrl / supabaseAnonKey). */
+(function () {
+  "use strict";
+  var CFG = window.XBEAUTY || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  var TEM_BANCO = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  var TESTE = !TEM_BANCO && LOCAL; // só no computador do Daniel: código de teste 123456
+  var SESSAO_KEY = "xb_cf_sessao", DIA = 24 * 60 * 60 * 1000;
+  var sb = null, dados = {}, reenvios = 0, timerReenvio = null;
+
+  // ---------- custos pré-estabelecidos ----------
+  var BLOCOS = [
+    { id: "estrutura", nome: "Estrutura física e imóvel", itens: [
+      "Aluguel do imóvel", "Condomínio / taxa de galeria ou shopping", ["IPTU", "Valor mensal ou o anual dividido por 12."],
+      "Seguro do imóvel / incêndio / responsabilidade civil", ["Fundo de promoção / taxa de lixo ou alvará", "Valor por mês (o anual dividido por 12)."]] },
+    { id: "utilidades", nome: "Utilidades e manutenção do espaço", itens: [
+      ["Energia elétrica", "Média mensal."], ["Água e esgoto", "Média mensal."], "Internet e telefonia fixa/móvel do salão",
+      "Gás / aquecimento de lavatórios", "Manutenção preventiva (ar-condicionado, elétrica, hidráulica)",
+      "Produtos de limpeza, higiene e descartáveis do espaço", "Copa e recepção (café, água, chás, mimos para clientes)"] },
+    { id: "equipe", nome: "Equipe fixa e gestão (CLT / pró-labore)", itens: [
+      "Salários da equipe fixa (recepção, gerência, limpeza, auxiliares fixos)",
+      "Encargos trabalhistas mensais (FGTS, INSS patronal, provisão de férias e 13º)",
+      "Benefícios fixos (vale-transporte, vale-alimentação/refeição)",
+      ["Pró-labore da(o) proprietária(o)", "Não pode ser R$ 0: o seu trabalho também tem um custo. Coloque quanto você retira (ou deveria retirar) por mês.", "prolabore"]] },
+    { id: "sistemas", nome: "Sistemas, assessorias e serviços", itens: [
+      "Sistema de gestão e agendamento", "Honorários de contabilidade", "Assessoria jurídica / contratos / blindagem mensal",
+      "Aluguel ou mensalidade fixa de maquininhas e tarifas bancárias", "Segurança, alarme, câmeras ou monitoramento",
+      "Assinaturas fixas (música/TV, Canva, nuvem, CRM)"] },
+    { id: "marketing", nome: "Marketing e aquisição (verba fixa)", itens: [
+      "Agência de marketing / gestão de tráfego ou social media", "Verba mensal fixa de anúncios pagos (Meta Ads / Google Ads)",
+      "Hospedagem, domínio e manutenção do site", "Produção recorrente de fotos/vídeos ou materiais gráficos"] },
+    { id: "financeiro", nome: "Compromissos financeiros e outros", itens: [
+      "Parcelas de empréstimos, capital de giro ou financiamentos", "Parcelas de reforma, móveis ou equipamentos do salão",
+      "Reserva mensal para depreciação/troca de equipamentos"], livre: true }
+  ];
+
+  // ---------- utilidades ----------
+  var brl = function (v) { return (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
+  function centavos(txt) { var d = String(txt || "").replace(/\D/g, "").slice(0, 11); return d ? parseInt(d, 10) : 0; }
+  function mascaraDinheiro(el) {
+    el.addEventListener("input", function () { var c = centavos(el.value); el.value = c ? brl(c / 100) : ""; atualizaTotal(); });
+  }
+  function mascaraWhats(v) {
+    var d = v.replace(/\D/g, "").slice(0, 11);
+    if (d.length <= 2) return d ? "(" + d : "";
+    if (d.length <= 6) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+    if (d.length <= 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
+    return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+  }
+  var DESCARTAVEIS = ["mailinator.com", "10minutemail.com", "guerrillamail.com", "tempmail.com", "temp-mail.org", "yopmail.com", "trashmail.com", "getnada.com", "sharklasers.com", "throwawaymail.com", "dispostable.com", "maildrop.cc", "fakeinbox.com", "mintemail.com", "emailondeck.com", "mohmal.com", "tempmailo.com", "tempr.email", "discard.email", "mailnesia.com", "spamgourmet.com", "mytemp.email", "burnermail.io", "moakt.com", "emailfake.com", "inboxkitten.com", "tmail.ws", "tmpmail.org", "tmpmail.net", "1secmail.com", "linshiyouxiang.net", "grr.la", "spam4.me"];
+  function emailOk(e) {
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) return "Confira o e-mail: o formato não parece válido.";
+    var dom = e.split("@")[1].toLowerCase();
+    if (DESCARTAVEIS.some(function (d) { return dom === d || dom.endsWith("." + d); })) return "Use o seu e-mail pessoal (e-mails temporários não são aceitos).";
+    return "";
+  }
+  function passo(n) {
+    [1, 2, 3].forEach(function (k) { $("cf-etapa" + k).classList.toggle("hidden", k !== n); });
+    Array.prototype.forEach.call($("cf-passos").children, function (li) { var p = +li.getAttribute("data-p"); li.classList.toggle("on", p <= n); li.classList.toggle("feito", p < n); });
+    $("cf-sticky").classList.toggle("hidden", n !== 3);
+  }
+  function erro(n, msg) { $("cf-erro" + n).textContent = msg || ""; }
+  function ocupado(btn, sim, txt) { btn.disabled = sim; if (txt) btn.textContent = txt; }
+
+  // ---------- banco (Supabase) ----------
+  function carregaBanco() {
+    return new Promise(function (ok, falha) {
+      if (sb) return ok(sb);
+      if (!TEM_BANCO) return ok(null);
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
+      s.onload = function () { sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, storageKey: "xb_cf_auth" } }); ok(sb); };
+      s.onerror = function () { falha(new Error("Não foi possível conectar. Verifique sua internet e tente de novo.")); };
+      document.head.appendChild(s);
+    });
+  }
+  function traduz(e) {
+    var m = (e && e.message) || "";
+    if (/rate|seconds|security purposes/i.test(m)) return "Aguarde um minuto antes de pedir outro código.";
+    if (/expired|invalid|token/i.test(m)) return "Código inválido ou vencido. Confira os 6 números ou peça um novo.";
+    if (/fetch|network/i.test(m)) return "Sem conexão. Verifique sua internet e tente de novo.";
+    return "Não deu certo agora. Tente de novo em instantes.";
+  }
+  function enviaCodigo() {
+    if (TESTE) { console.info("[teste] código de liberação: 123456"); return Promise.resolve(); }
+    return carregaBanco().then(function (c) {
+      if (!c) throw new Error("A calculadora está em manutenção. Fale com a XBEAUTY pelo WhatsApp.");
+      return c.auth.signInWithOtp({ email: dados.email, options: { shouldCreateUser: true, data: { nome: dados.nome, estabelecimento: dados.estabelecimento, whatsapp: dados.whatsapp } } })
+        .then(function (r) { if (r.error) throw r.error; });
+    });
+  }
+  function validaCodigo(cod) {
+    if (TESTE) return cod === "123456" ? Promise.resolve() : Promise.reject(new Error("invalid token"));
+    return carregaBanco().then(function (c) { return c.auth.verifyOtp({ email: dados.email, token: cod, type: "email" }); })
+      .then(function (r) { if (r.error) throw r.error; });
+  }
+  function salvaLead(extra) {
+    if (TESTE) { console.info("[teste] lead salvo", Object.assign({}, dados, extra || {})); return Promise.resolve(); }
+    return carregaBanco().then(function (c) {
+      return c.auth.getUser().then(function (u) {
+        if (!u.data || !u.data.user) return;
+        var linha = Object.assign({ user_id: u.data.user.id, nome: dados.nome, estabelecimento: dados.estabelecimento, email: dados.email, whatsapp: dados.whatsapp, lgpd: true, atualizado_em: new Date().toISOString() }, extra || {});
+        return c.from("leads").upsert(linha, { onConflict: "user_id" });
+      });
+    }).catch(function (e) { console.warn("lead", e); });
+  }
+
+  // ---------- etapa 1 ----------
+  var form = $("cf-form");
+  form.whatsapp.addEventListener("input", function () { form.whatsapp.value = mascaraWhats(form.whatsapp.value); });
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault(); erro(1);
+    var nome = form.nome.value.trim(), est = form.estabelecimento.value.trim(), email = form.email.value.trim().toLowerCase(), w = form.whatsapp.value.replace(/\D/g, "");
+    if (nome.split(/\s+/).length < 2) return erro(1, "Escreva o seu nome completo (nome e sobrenome).");
+    if (est.length < 2) return erro(1, "Escreva o nome do seu estabelecimento.");
+    var eErr = emailOk(email); if (eErr) return erro(1, eErr);
+    if (!/^[1-9]{2}9?\d{8}$/.test(w)) return erro(1, "Confira o WhatsApp: DDD + número, como (21) 99999-9999.");
+    if (!form.lgpd.checked) return erro(1, "Para continuar, marque a autorização de uso dos dados (LGPD).");
+    dados = { nome: nome, estabelecimento: est, email: email, whatsapp: mascaraWhats(w) };
+    var btn = $("cf-enviar"); ocupado(btn, true, "Enviando código...");
+    enviaCodigo().then(function () {
+      try { sessionStorage.setItem("xb_cf_dados", JSON.stringify(dados)); } catch (e) {}
+      $("cf-email-mostra").textContent = email; reenvios = 0; contaReenvio(); passo(2);
+      setTimeout(function () { $("cf-codigo").focus(); }, 100);
+    }).catch(function (e) { erro(1, e.message && /manutenção/.test(e.message) ? e.message : traduz(e)); })
+      .then(function () { ocupado(btn, false, "Receber código de liberação"); });
+  });
+
+  // ---------- etapa 2 ----------
+  var cod = $("cf-codigo");
+  cod.addEventListener("input", function () { cod.value = cod.value.replace(/\D/g, "").slice(0, 6); if (cod.value.length === 6) $("cf-form2").requestSubmit ? $("cf-form2").requestSubmit() : null; });
+  $("cf-form2").addEventListener("submit", function (ev) {
+    ev.preventDefault(); erro(2);
+    if (cod.value.length !== 6) return erro(2, "O código tem 6 números.");
+    var btn = $("cf-validar"); ocupado(btn, true, "Conferindo...");
+    validaCodigo(cod.value).then(function () {
+      try { localStorage.setItem(SESSAO_KEY, JSON.stringify({ t: Date.now(), dados: dados })); } catch (e) {}
+      salvaLead({ status: "Lead Verificado — Calculadora Custo Fixo (Iniciou)" });
+      abreCalculadora();
+    }).catch(function (e) { erro(2, traduz(e)); cod.select(); })
+      .then(function () { ocupado(btn, false, "Liberar calculadora"); });
+  });
+  function contaReenvio() {
+    var b = $("cf-reenviar"), s = 60; clearInterval(timerReenvio);
+    if (reenvios >= 3) { b.disabled = true; b.textContent = "Limite de reenvios atingido"; return; }
+    b.disabled = true; b.textContent = "Reenviar código em " + s + "s";
+    timerReenvio = setInterval(function () {
+      s--; if (s > 0) { b.textContent = "Reenviar código em " + s + "s"; return; }
+      clearInterval(timerReenvio); b.disabled = false; b.textContent = "Reenviar código (" + (3 - reenvios) + " restantes)";
+    }, 1000);
+  }
+  $("cf-reenviar").addEventListener("click", function () {
+    if (reenvios >= 3) return; erro(2); reenvios++;
+    enviaCodigo().then(function () { erro(2, ""); contaReenvio(); }).catch(function (e) { erro(2, traduz(e)); contaReenvio(); });
+  });
+  $("cf-trocar").addEventListener("click", function () { clearInterval(timerReenvio); passo(1); form.email.focus(); });
+
+  // ---------- etapa 3: calculadora ----------
+  var campos = []; // {bloco, nome, el}
+  function montaBlocos() {
+    var box = $("cf-blocos"); if (box.children.length) return;
+    BLOCOS.forEach(function (b, i) {
+      var d = document.createElement("details"); d.className = "cf-bloco"; if (i === 0) d.open = true;
+      d.innerHTML = '<summary><span class="cf-bnum">' + (i + 1) + '</span><span class="cf-bnome"></span><span class="cf-bsub">R$ 0,00</span></summary><div class="cf-itens"></div>';
+      d.querySelector(".cf-bnome").textContent = b.nome;
+      var itens = d.querySelector(".cf-itens");
+      b.itens.forEach(function (it) {
+        var nome = Array.isArray(it) ? it[0] : it, dica = Array.isArray(it) ? it[1] : "", tipo = Array.isArray(it) ? it[2] : "";
+        var l = document.createElement("label"); l.className = "cf-item" + (tipo ? " cf-" + tipo : "");
+        l.innerHTML = '<span class="cf-inome"></span><input inputmode="numeric" placeholder="R$ 0,00" autocomplete="off" />' + (dica ? '<small></small>' : "");
+        l.querySelector(".cf-inome").textContent = nome; if (dica) l.querySelector("small").textContent = dica;
+        var inp = l.querySelector("input"); mascaraDinheiro(inp);
+        campos.push({ bloco: b.id, nome: nome, el: inp, tipo: tipo }); itens.appendChild(l);
+      });
+      if (b.livre) {
+        var add = document.createElement("button"); add.type = "button"; add.className = "cf-add"; add.textContent = "+ Adicionar outro custo fixo";
+        add.addEventListener("click", function () {
+          var l = document.createElement("div"); l.className = "cf-item cf-livre";
+          l.innerHTML = '<input class="cf-livre-nome" placeholder="Nome do custo" maxlength="60" /><input inputmode="numeric" placeholder="R$ 0,00" autocomplete="off" /><button type="button" aria-label="Remover">×</button>';
+          var v = l.querySelectorAll("input")[1]; mascaraDinheiro(v);
+          var c = { bloco: b.id, nome: "", el: v, livre: l.querySelector(".cf-livre-nome") }; campos.push(c);
+          l.querySelector("button").addEventListener("click", function () { campos.splice(campos.indexOf(c), 1); l.remove(); atualizaTotal(); });
+          itens.insertBefore(l, add); l.querySelector("input").focus();
+        });
+        itens.appendChild(add);
+      }
+      box.appendChild(d);
+    });
+    $("cf-dias").addEventListener("input", atualizaTotal); $("cf-cadeiras").addEventListener("input", atualizaTotal);
+  }
+  function somas() {
+    var porBloco = {}, total = 0;
+    BLOCOS.forEach(function (b) { porBloco[b.id] = 0; });
+    campos.forEach(function (c) { var v = centavos(c.el.value) / 100; porBloco[c.bloco] += v; total += v; });
+    return { porBloco: porBloco, total: total };
+  }
+  function atualizaTotal() {
+    var s = somas();
+    $("cf-parcial").textContent = brl(s.total);
+    Array.prototype.forEach.call(document.querySelectorAll(".cf-bloco"), function (d, i) { d.querySelector(".cf-bsub").textContent = brl(s.porBloco[BLOCOS[i].id]); });
+    var feitos = BLOCOS.filter(function (b) { return s.porBloco[b.id] > 0; }).length + ($("cf-dias").value ? 1 : 0) + ($("cf-cadeiras").value ? 1 : 0);
+    $("cf-barra").style.width = Math.round(feitos / (BLOCOS.length + 2) * 100) + "%";
+  }
+  function abreCalculadora() {
+    montaBlocos(); passo(3); atualizaTotal();
+    $("cf-ola").textContent = dados.nome ? "Olá, " + dados.nome.split(" ")[0] + "!" : "";
+    try { sessionStorage.removeItem("xb_cf_dados"); } catch (e) {}
+    window.scrollTo({ top: $("cf-passos").getBoundingClientRect().top + window.scrollY - 100, behavior: "smooth" });
+  }
+
+  $("cf-calc").addEventListener("submit", function (ev) {
+    ev.preventDefault(); erro(3);
+    var s = somas(), dias = parseInt($("cf-dias").value, 10), cad = parseInt($("cf-cadeiras").value, 10);
+    if (!s.total) return erro(3, "Preencha pelo menos um custo fixo para calcular.");
+    if (!(dias >= 1 && dias <= 31)) { $("cf-dias").focus(); return erro(3, "Informe quantos dias por mês o salão abre (de 1 a 31)."); }
+    if (!(cad >= 1)) { $("cf-cadeiras").focus(); return erro(3, "Informe quantas cadeiras ou estações de atendimento existem."); }
+    var pro = campos.filter(function (c) { return c.tipo === "prolabore"; }).reduce(function (a, c) { return a + centavos(c.el.value); }, 0);
+    var r = { total: s.total, dia: s.total / dias, cadeira: s.total / cad, ano: s.total * 12 };
+    $("r-total").textContent = brl(r.total); $("r-dia").textContent = brl(r.dia); $("r-cadeira").textContent = brl(r.cadeira); $("r-ano").textContent = brl(r.ano);
+
+    // gráfico
+    var g = $("r-grafico"); g.innerHTML = "";
+    var maior = BLOCOS.reduce(function (m, b) { return s.porBloco[b.id] > s.porBloco[m.id] ? b : m; }, BLOCOS[0]);
+    BLOCOS.slice().sort(function (a, b) { return s.porBloco[b.id] - s.porBloco[a.id]; }).forEach(function (b) {
+      var p = s.porBloco[b.id] / s.total * 100;
+      var li = document.createElement("div"); li.className = "cf-barra-linha" + (b === maior ? " maior" : "");
+      li.innerHTML = '<div class="cf-barra-topo"><span></span><b></b></div><div class="cf-barra-trilho"><i></i></div>';
+      li.querySelector("span").textContent = b.nome + (b === maior ? " — maior peso" : "");
+      li.querySelector("b").textContent = p.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% · " + brl(s.porBloco[b.id]);
+      g.appendChild(li); requestAnimationFrame(function () { li.querySelector("i").style.width = Math.max(p, p > 0 ? 1.5 : 0) + "%"; });
+    });
+
+    // alertas
+    var al = [];
+    if (!pro) al.push(["Pró-labore zerado: seu custo fixo está mascarado", "Sem pró-labore, o seu trabalho não entra na conta. Misturar as finanças pessoais com o caixa do salão gera uma falsa sensação de lucro."]);
+    if (!s.porBloco.marketing) al.push(["Marketing zerado: dependência de indicação", "Sem verba fixa de marketing, a agenda depende só de indicação. Isso aumenta o risco de horários ociosos nos meses fracos."]);
+    if ((s.porBloco.estrutura + s.porBloco.equipe) / s.total > 0.65) al.push(["Estrutura + equipe fixa acima de 65% do total", "Seu custo está rígido: fica difícil reduzir despesas quando o movimento cai. Vale revisar a precificação e a margem de contribuição de cada serviço."]);
+    $("r-alertas").innerHTML = al.map(function (a) { return '<div class="cf-alerta"><b></b><p></p></div>'; }).join("");
+    Array.prototype.forEach.call($("r-alertas").children, function (el, i) { el.querySelector("b").textContent = al[i][0]; el.querySelector("p").textContent = al[i][1]; });
+
+    // WhatsApp com o resumo
+    var msg = "Olá! Sou " + dados.nome + ", do " + dados.estabelecimento + ". Usei a Calculadora de Custo Fixo da XBEAUTY:\n" +
+      "• Custo fixo mensal: " + brl(r.total) + "\n• Custo por dia de porta aberta: " + brl(r.dia) + " (" + dias + " dias)\n• Custo por cadeira: " + brl(r.cadeira) + " (" + cad + " cadeiras)\n" +
+      "• Maior peso: " + maior.nome + "\nQuero aprofundar meus números no Diagnóstico X.";
+    $("r-whats").href = "https://wa.me/" + (CFG.whatsapp || "5521996876205") + "?text=" + encodeURIComponent(msg);
+
+    $("cf-resultado").classList.remove("hidden");
+    $("cf-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+
+    var custos = {}; campos.forEach(function (c) { var v = centavos(c.el.value) / 100; if (v) custos[c.bloco + " | " + (c.livre ? (c.livre.value.trim() || "Outro custo") : c.nome)] = v; });
+    salvaLead({ status: "Lead Verificado — Calculadora Custo Fixo (Concluiu)", custos: custos, por_bloco: s.porBloco, total_mensal: Math.round(r.total * 100) / 100, dias_abertos: dias, cadeiras: cad });
+  });
+  $("r-imprimir").addEventListener("click", function () { window.print(); });
+
+  // a barra do total some quando o botão "Calcular" ou o resultado aparecem (não cobre nada)
+  if ("IntersectionObserver" in window) {
+    var visiveis = new Set();
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) visiveis.add(e.target); else visiveis.delete(e.target); });
+      $("cf-sticky").classList.toggle("escondida", visiveis.size > 0);
+    });
+    io.observe(document.querySelector("#cf-calc button[type=submit]")); io.observe($("cf-resultado")); io.observe(document.querySelector("footer") || document.body);
+  }
+
+  // ---------- volta com sessão válida (24 h) ----------
+  (function inicio() {
+    var salvo = null; try { salvo = JSON.parse(localStorage.getItem(SESSAO_KEY) || "null"); } catch (e) {}
+    if (salvo && Date.now() - salvo.t < DIA && salvo.dados) {
+      dados = salvo.dados;
+      if (TESTE) return abreCalculadora();
+      carregaBanco().then(function (c) { return c && c.auth.getSession(); }).then(function (r) {
+        if (r && r.data && r.data.session) abreCalculadora();
+        else { try { localStorage.removeItem(SESSAO_KEY); } catch (e) {} }
+      }).catch(function () {});
+      return;
+    }
+    try { localStorage.removeItem(SESSAO_KEY); } catch (e) {}
+  })();
+})();
