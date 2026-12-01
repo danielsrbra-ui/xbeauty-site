@@ -25,8 +25,8 @@
       "Gás / aquecimento de lavatórios", "Manutenção preventiva (ar-condicionado, elétrica, hidráulica)",
       "Produtos de limpeza, higiene e descartáveis do espaço", "Copa e recepção (café, água, chás, mimos para clientes)"] },
     { id: "equipe", nome: "Equipe fixa e gestão (CLT / pró-labore)", itens: [
-      "Salários da equipe fixa (recepção, gerência, limpeza, auxiliares fixos)",
-      "Encargos trabalhistas mensais (FGTS, INSS patronal, provisão de férias e 13º)",
+      ["Salários da equipe fixa (recepção, gerência, limpeza, auxiliares fixos)", "Some o salário BRUTO (antes dos descontos) de todos os funcionários fixos.", "salarios"],
+      ["Encargos trabalhistas mensais (FGTS, INSS patronal, provisão de férias e 13º)", "Calculado sozinho a partir dos salários e do pró-labore.", "encargos"],
       "Benefícios fixos (vale-transporte, vale-alimentação/refeição)",
       ["Pró-labore da(o) proprietária(o)", "Não pode ser R$ 0: o seu trabalho também tem um custo. Coloque quanto você retira (ou deveria retirar) por mês.", "prolabore"]] },
     { id: "sistemas", nome: "Sistemas, assessorias e serviços", itens: [
@@ -241,6 +241,41 @@
       box.appendChild(d);
     });
     ["cf-dias", "cf-cadeiras", "cf-profissionais", "cf-horas"].forEach(function (id) { $(id).addEventListener("input", atualizaTotal); });
+    ligaEncargos();
+  }
+  // ---------- encargos automáticos (regra da XBEAUTY) ----------
+  // INSS 8% do salário bruto + INSS 11% do pró-labore + férias (salário ÷ 12)
+  // + adicional de 1/3 sobre as férias + 13º (salário ÷ 12)
+  function campoTipo(t) { for (var i = 0; i < campos.length; i++) if (campos[i].tipo === t) return campos[i]; return null; }
+  function ligaEncargos() {
+    var e = campoTipo("encargos"); if (!e) return;
+    e.el.readOnly = true; e.manual = false;
+    e.detalhe = e.box.querySelector("small");
+    var bt = document.createElement("button"); bt.type = "button"; bt.className = "cf-mini"; e.botao = bt;
+    e.box.appendChild(bt);
+    bt.addEventListener("click", function () { modoEncargos(!e.manual); if (e.manual) e.el.focus(); });
+    ["salarios", "prolabore"].forEach(function (t) { var c = campoTipo(t); if (c) c.el.addEventListener("input", function () { calcEncargos(); atualizaTotal(); }); });
+    e.zero.addEventListener("change", function () { if (e.zero.checked && !e.manual) modoEncargos(true); });
+    modoEncargos(false);
+  }
+  function modoEncargos(manual) {
+    var e = campoTipo("encargos"); if (!e) return;
+    e.manual = manual; e.el.readOnly = !manual; e.box.classList.toggle("cf-auto", !manual);
+    e.botao.textContent = manual ? "Voltar ao cálculo automático" : "Editar o valor manualmente";
+    if (!manual) { if (e.zero.checked) marcaZero(e, false); calcEncargos(); }
+    else e.detalhe.textContent = "Valor digitado por você.";
+    atualizaTotal();
+  }
+  function calcEncargos() {
+    var e = campoTipo("encargos"), s = campoTipo("salarios"), p = campoTipo("prolabore");
+    if (!e || e.manual) return;
+    var S = s ? centavos(s.el.value) / 100 : 0, P = p ? centavos(p.el.value) / 100 : 0;
+    var inss = S * 0.08, inssPro = P * 0.11, ferias = S / 12, terco = ferias / 3, dec = S / 12;
+    var tot = Math.round((inss + inssPro + ferias + terco + dec) * 100) / 100;
+    e.el.value = tot ? brl(tot) : "";
+    e.detalhe.textContent = tot
+      ? "Calculado: INSS 8% " + brl(inss) + " + INSS do pró-labore 11% " + brl(inssPro) + " + férias (÷12) " + brl(ferias) + " + 1/3 de férias " + brl(terco) + " + 13º (÷12) " + brl(dec) + "."
+      : "Calculado sozinho a partir dos salários e do pró-labore. Preencha esses dois campos.";
   }
   function marcaZero(c, sim) {
     c.zero.checked = sim; c.box.classList.toggle("zerado", sim);
@@ -257,6 +292,7 @@
     var zerados = calc.zerados || [];
     campos.forEach(function (c) { if (!c.livre) { var k = c.bloco + "|" + c.nome, v = itens[k]; c.el.value = v ? brl(v / 100) : ""; marcaZero(c, !v && zerados.indexOf(k) >= 0); } });
     (calc.livres || []).forEach(function (l) { novoLivre(l[0], l[1]); });
+    if (campoTipo("encargos")) { var vEnc = campoTipo("encargos").el.value, zEnc = campoTipo("encargos").zero.checked; modoEncargos(!!calc.encargosManual); if (calc.encargosManual) { campoTipo("encargos").el.value = vEnc; marcaZero(campoTipo("encargos"), zEnc); } }
     $("cf-dias").value = calc.dias || ""; $("cf-cadeiras").value = calc.cadeiras || "";
     $("cf-profissionais").value = calc.profissionais || ""; $("cf-horas").value = calc.horas || "";
     atualizaTotal(); return true;
@@ -269,7 +305,8 @@
       else if (v) itens[c.bloco + "|" + c.nome] = v;
       else if (c.zero && c.zero.checked) zerados.push(c.bloco + "|" + c.nome);
     });
-    return { v: 1, itens: itens, livres: livres, zerados: zerados, dias: +$("cf-dias").value || null, cadeiras: +$("cf-cadeiras").value || null, profissionais: +$("cf-profissionais").value || null, horas: +$("cf-horas").value || null };
+    var enc = campoTipo("encargos");
+    return { v: 1, itens: itens, livres: livres, zerados: zerados, encargosManual: !!(enc && enc.manual), dias: +$("cf-dias").value || null, cadeiras: +$("cf-cadeiras").value || null, profissionais: +$("cf-profissionais").value || null, horas: +$("cf-horas").value || null };
   }
   function somas() {
     var porBloco = {}, total = 0;
@@ -284,12 +321,12 @@
     var extras = ["cf-dias", "cf-cadeiras", "cf-profissionais", "cf-horas"];
     // progresso = itens respondidos (com valor ou marcados "Não tenho") + os 4 dados do final
     var fixos = campos.filter(function (c) { return !c.livre; });
-    var resp = fixos.filter(function (c) { return centavos(c.el.value) || (c.zero && c.zero.checked); }).length;
+    var resp = fixos.filter(function (c) { return centavos(c.el.value) || (c.zero && c.zero.checked) || (c.tipo === "encargos" && !c.manual); }).length;
     var feitos = resp + extras.filter(function (id) { return $(id).value; }).length;
     $("cf-barra").style.width = Math.round(feitos / (fixos.length + extras.length) * 100) + "%";
     // em cada bloco: quantos itens ainda sem resposta
     Array.prototype.forEach.call(document.querySelectorAll(".cf-bloco"), function (d, i) {
-      var falta = fixos.filter(function (c) { return c.bloco === BLOCOS[i].id && !centavos(c.el.value) && !(c.zero && c.zero.checked); }).length;
+      var falta = fixos.filter(function (c) { return c.bloco === BLOCOS[i].id && !centavos(c.el.value) && !(c.zero && c.zero.checked) && !(c.tipo === "encargos" && !c.manual); }).length;
       d.classList.toggle("completo", !falta);
     });
     var sv = $("r-salvar"); if (sv && sv.classList.contains("salvo")) { sv.classList.remove("salvo"); sv.textContent = "Salvar alterações no meu cadastro"; $("r-salvo").textContent = ""; }
