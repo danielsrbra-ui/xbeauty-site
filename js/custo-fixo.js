@@ -244,7 +244,7 @@
     ligaEncargos();
   }
   // ---------- encargos automáticos (regra da XBEAUTY) ----------
-  // INSS 8% do salário bruto + INSS 11% do pró-labore + férias (salário ÷ 12)
+  // FGTS 8% do salário bruto + INSS 11% do pró-labore + férias (salário ÷ 12)
   // + adicional de 1/3 sobre as férias + 13º (salário ÷ 12)
   function campoTipo(t) { for (var i = 0; i < campos.length; i++) if (campos[i].tipo === t) return campos[i]; return null; }
   function ligaEncargos() {
@@ -270,11 +270,11 @@
     var e = campoTipo("encargos"), s = campoTipo("salarios"), p = campoTipo("prolabore");
     if (!e || e.manual) return;
     var S = s ? centavos(s.el.value) / 100 : 0, P = p ? centavos(p.el.value) / 100 : 0;
-    var inss = S * 0.08, inssPro = P * 0.11, ferias = S / 12, terco = ferias / 3, dec = S / 12;
-    var tot = Math.round((inss + inssPro + ferias + terco + dec) * 100) / 100;
+    var fgts = S * 0.08, inssPro = P * 0.11, ferias = S / 12, terco = ferias / 3, dec = S / 12;
+    var tot = Math.round((fgts + inssPro + ferias + terco + dec) * 100) / 100;
     e.el.value = tot ? brl(tot) : "";
     e.detalhe.textContent = tot
-      ? "Calculado: INSS 8% " + brl(inss) + " + INSS do pró-labore 11% " + brl(inssPro) + " + férias (÷12) " + brl(ferias) + " + 1/3 de férias " + brl(terco) + " + 13º (÷12) " + brl(dec) + "."
+      ? "Calculado: FGTS 8% " + brl(fgts) + " + INSS do pró-labore 11% " + brl(inssPro) + " + férias (÷12) " + brl(ferias) + " + 1/3 de férias " + brl(terco) + " + 13º (÷12) " + brl(dec) + "."
       : "Calculado sozinho a partir dos salários e do pró-labore. Preencha esses dois campos.";
   }
   function marcaZero(c, sim) {
