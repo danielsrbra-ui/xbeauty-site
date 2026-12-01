@@ -246,15 +246,17 @@
 
     $("pr-resultado").classList.remove("hidden");
     $("pr-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
-    ultimo = { status: "Lead Verificado — Calculadora Precificação (Concluiu)", precificacao: snapshot() };
-    salva(ultimo);
+    var resumo = ok.map(function (r) { return { nome: r.nome, preco: Math.round(r.preco * 100) / 100, minimo: Math.round(r.minimo * 100) / 100, atual: r.atual || null }; });
+    var comResumo = function () { var s = snapshot(); s.resultado = resumo; s.hora = hora; return s; };
+    ultimo = { status: "Lead Verificado — Calculadora Precificação (Concluiu)", precificacao: comResumo(), _comResumo: comResumo };
+    salva({ status: ultimo.status, precificacao: ultimo.precificacao });
     var sv = $("pr-salvar"); sv.classList.remove("salvo"); sv.disabled = false; sv.textContent = "Salvar no meu cadastro"; $("pr-salvo").textContent = "";
   });
 
   $("pr-salvar").addEventListener("click", function () {
     var b = this; if (!ultimo) return;
     ocupado(b, true, "Salvando..."); $("pr-salvo").classList.remove("erro"); $("pr-salvo").textContent = "";
-    salva({ status: ultimo.status, precificacao: snapshot() }, true).then(function () {
+    salva({ status: ultimo.status, precificacao: ultimo._comResumo() }, true).then(function () {
       b.classList.add("salvo"); ocupado(b, false, "✓ Salvo no seu cadastro");
       $("pr-salvo").textContent = "Pronto! Para voltar, entre nesta página com o mesmo e-mail.";
     }).catch(function (e) {

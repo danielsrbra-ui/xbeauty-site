@@ -216,11 +216,15 @@
       var itens = d.querySelector(".cf-itens");
       b.itens.forEach(function (it) {
         var nome = Array.isArray(it) ? it[0] : it, dica = Array.isArray(it) ? it[1] : "", tipo = Array.isArray(it) ? it[2] : "";
-        var l = document.createElement("label"); l.className = "cf-item" + (tipo ? " cf-" + tipo : "");
-        l.innerHTML = '<span class="cf-inome"></span><input inputmode="numeric" placeholder="R$ 0,00" autocomplete="off" />' + (dica ? '<small></small>' : "");
+        var l = document.createElement("div"); l.className = "cf-item" + (tipo ? " cf-" + tipo : "");
+        l.innerHTML = '<span class="cf-inome"></span><div class="cf-linha"><input inputmode="numeric" placeholder="R$ 0,00" autocomplete="off" /><label class="cf-zero"><input type="checkbox" /><span>Não tenho</span></label></div>' + (dica ? '<small></small>' : "");
         l.querySelector(".cf-inome").textContent = nome; if (dica) l.querySelector("small").textContent = dica;
-        var inp = l.querySelector("input"); mascaraDinheiro(inp);
-        campos.push({ bloco: b.id, nome: nome, el: inp, tipo: tipo }); itens.appendChild(l);
+        var inp = l.querySelector(".cf-linha > input"); mascaraDinheiro(inp); inp.setAttribute("aria-label", nome);
+        var zero = l.querySelector(".cf-zero input");
+        var cz = { bloco: b.id, nome: nome, el: inp, tipo: tipo, zero: zero, box: l };
+        zero.addEventListener("change", function () { marcaZero(cz, zero.checked); atualizaTotal(); });
+        inp.addEventListener("input", function () { if (centavos(inp.value) && zero.checked) marcaZero(cz, false); });
+        campos.push(cz); itens.appendChild(l);
       });
       if (b.livre) {
         var add = document.createElement("button"); add.type = "button"; add.className = "cf-add"; add.textContent = "+ Adicionar outro custo fixo";
@@ -238,6 +242,10 @@
     });
     ["cf-dias", "cf-cadeiras", "cf-profissionais", "cf-horas"].forEach(function (id) { $(id).addEventListener("input", atualizaTotal); });
   }
+  function marcaZero(c, sim) {
+    c.zero.checked = sim; c.box.classList.toggle("zerado", sim);
+    if (sim) { c.el.value = ""; c.el.placeholder = "R$ 0,00 · não tenho"; } else c.el.placeholder = "R$ 0,00";
+  }
   function novoLivre(nome, valorCent) {
     var add = document.querySelector(".cf-add"); add.click();
     var c = campos[campos.length - 1]; c.livre.value = nome || ""; c.el.value = valorCent ? brl(valorCent / 100) : "";
@@ -246,20 +254,22 @@
   function preencheSalvo(calc) {
     if (!calc) return false;
     var itens = calc.itens || {};
-    campos.forEach(function (c) { if (!c.livre) { var v = itens[c.bloco + "|" + c.nome]; c.el.value = v ? brl(v / 100) : ""; } });
+    var zerados = calc.zerados || [];
+    campos.forEach(function (c) { if (!c.livre) { var k = c.bloco + "|" + c.nome, v = itens[k]; c.el.value = v ? brl(v / 100) : ""; marcaZero(c, !v && zerados.indexOf(k) >= 0); } });
     (calc.livres || []).forEach(function (l) { novoLivre(l[0], l[1]); });
     $("cf-dias").value = calc.dias || ""; $("cf-cadeiras").value = calc.cadeiras || "";
     $("cf-profissionais").value = calc.profissionais || ""; $("cf-horas").value = calc.horas || "";
     atualizaTotal(); return true;
   }
   function snapshot() {
-    var itens = {}, livres = [];
+    var itens = {}, livres = [], zerados = [];
     campos.forEach(function (c) {
       var v = centavos(c.el.value);
       if (c.livre) { if (v || c.livre.value.trim()) livres.push([c.livre.value.trim(), v]); }
       else if (v) itens[c.bloco + "|" + c.nome] = v;
+      else if (c.zero && c.zero.checked) zerados.push(c.bloco + "|" + c.nome);
     });
-    return { v: 1, itens: itens, livres: livres, dias: +$("cf-dias").value || null, cadeiras: +$("cf-cadeiras").value || null, profissionais: +$("cf-profissionais").value || null, horas: +$("cf-horas").value || null };
+    return { v: 1, itens: itens, livres: livres, zerados: zerados, dias: +$("cf-dias").value || null, cadeiras: +$("cf-cadeiras").value || null, profissionais: +$("cf-profissionais").value || null, horas: +$("cf-horas").value || null };
   }
   function somas() {
     var porBloco = {}, total = 0;
@@ -272,8 +282,16 @@
     $("cf-parcial").textContent = brl(s.total);
     Array.prototype.forEach.call(document.querySelectorAll(".cf-bloco"), function (d, i) { d.querySelector(".cf-bsub").textContent = brl(s.porBloco[BLOCOS[i].id]); });
     var extras = ["cf-dias", "cf-cadeiras", "cf-profissionais", "cf-horas"];
-    var feitos = BLOCOS.filter(function (b) { return s.porBloco[b.id] > 0; }).length + extras.filter(function (id) { return $(id).value; }).length;
-    $("cf-barra").style.width = Math.round(feitos / (BLOCOS.length + extras.length) * 100) + "%";
+    // progresso = itens respondidos (com valor ou marcados "Não tenho") + os 4 dados do final
+    var fixos = campos.filter(function (c) { return !c.livre; });
+    var resp = fixos.filter(function (c) { return centavos(c.el.value) || (c.zero && c.zero.checked); }).length;
+    var feitos = resp + extras.filter(function (id) { return $(id).value; }).length;
+    $("cf-barra").style.width = Math.round(feitos / (fixos.length + extras.length) * 100) + "%";
+    // em cada bloco: quantos itens ainda sem resposta
+    Array.prototype.forEach.call(document.querySelectorAll(".cf-bloco"), function (d, i) {
+      var falta = fixos.filter(function (c) { return c.bloco === BLOCOS[i].id && !centavos(c.el.value) && !(c.zero && c.zero.checked); }).length;
+      d.classList.toggle("completo", !falta);
+    });
     var sv = $("r-salvar"); if (sv && sv.classList.contains("salvo")) { sv.classList.remove("salvo"); sv.textContent = "Salvar alterações no meu cadastro"; $("r-salvo").textContent = ""; }
   }
   function abreCalculadora(linha) {
