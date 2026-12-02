@@ -34,10 +34,14 @@
     botao.setAttribute("aria-expanded", "true"); box.classList.add("lido");
     if (animado) { card.classList.add("digitando"); setTimeout(function () { card.classList.remove("digitando"); }, 1400); }
   }
-  function fechar() { card.classList.remove("aberto"); card.setAttribute("aria-hidden", "true"); botao.setAttribute("aria-expanded", "false"); }
-  botao.addEventListener("click", function () { card.classList.contains("aberto") ? fechar() : abrir(false); });
+  var timerFecha = null;
+  function fechar() { clearTimeout(timerFecha); card.classList.remove("aberto"); card.setAttribute("aria-hidden", "true"); botao.setAttribute("aria-expanded", "false"); }
+  botao.addEventListener("click", function (e) { e.stopPropagation(); card.classList.contains("aberto") ? fechar() : abrir(false); });
   box.querySelector(".wz-x").addEventListener("click", fechar);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") fechar(); });
+  // toque/clique fora da janela da Carla fecha a janela (não atrapalha o resto da página)
+  document.addEventListener("pointerdown", function (e) { if (card.classList.contains("aberto") && !box.contains(e.target)) fechar(); }, true);
+  var celular = function () { return window.innerWidth < 768; };
 
   // Abre sozinho no primeiro acesso de cada visita
   var jaViu = false;
@@ -47,6 +51,13 @@
       if (document.querySelector(".modal.open, .menu-overlay.open")) return;
       abrir(true);
       try { sessionStorage.setItem(CHAVE, "1"); } catch (e) {}
+      // no celular a mensagem aparece só por alguns segundos e some ao rolar a página
+      if (celular()) {
+        timerFecha = setTimeout(fechar, 7000);
+        var y0 = window.scrollY;
+        var aoRolar = function () { if (Math.abs(window.scrollY - y0) > 40) { fechar(); window.removeEventListener("scroll", aoRolar); } };
+        window.addEventListener("scroll", aoRolar, { passive: true });
+      }
     }, 2500);
   } else box.classList.add("lido");
 })();
