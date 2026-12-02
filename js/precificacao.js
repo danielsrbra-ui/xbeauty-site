@@ -115,22 +115,24 @@
   function addServico(d) {
     d = d || {};
     var box = document.createElement("div"); box.className = "pr-serv";
-    box.innerHTML = '<div class="pr-serv-topo"><span class="pr-num"></span><input class="pr-nome" maxlength="60" placeholder="Nome do serviço (ex.: Escova)" aria-label="Nome do serviço" /><button type="button" class="pr-del" aria-label="Remover serviço">×</button></div>' +
+    box.innerHTML = '<div class="pr-serv-topo"><span class="pr-num"></span><input class="pr-nome" maxlength="60" placeholder="Nome do serviço (ex.: Escova)" aria-label="Nome do serviço" /><button type="button" class="pr-del" aria-label="Remover serviço">×</button></div>' + kitHtml() +
       '<div class="pr-campos">' +
       '<label>Tempo na cadeira (min)<input class="pr-min" inputmode="numeric" placeholder="ex.: 60" /></label>' +
-      '<label>Produtos usados (R$)<input class="pr-prod" inputmode="numeric" placeholder="R$ 0,00" /></label>' +
+      '<label class="pr-auto">Produtos usados (R$)<input class="pr-prod" readonly tabindex="-1" placeholder="calculado acima" aria-describedby="" /></label>' +
       '<label>Comissão do profissional (%)<input class="pr-com" inputmode="decimal" placeholder="ex.: 40" /></label>' +
       '<label>Preço que cobra hoje (opcional)<input class="pr-atual-in" inputmode="numeric" placeholder="R$ 0,00" /></label>' +
-      '</div>' + kitHtml();
+      '</div>';
     var s = { box: box, nome: box.querySelector(".pr-nome"), min: box.querySelector(".pr-min"), prod: box.querySelector(".pr-prod"), com: box.querySelector(".pr-com"), atual: box.querySelector(".pr-atual-in") };
-    dinheiro(s.prod); dinheiro(s.atual);
+    dinheiro(s.atual);
     s.min.addEventListener("input", function () { s.min.value = s.min.value.replace(/\D/g, "").slice(0, 4); });
     s.nome.value = d.nome || ""; s.min.value = d.min || ""; s.prod.value = d.prod ? brl(d.prod / 100) : ""; s.com.value = d.com != null && d.com !== "" ? String(d.com).replace(".", ",") : ""; s.atual.value = d.atual ? brl(d.atual / 100) : "";
     box.querySelector(".pr-del").addEventListener("click", function () {
       if (servicos.length === 1) { s.nome.value = s.min.value = s.prod.value = s.com.value = s.atual.value = ""; box.querySelectorAll(".pr-kit input").forEach(function (i) { i.value = ""; }); somaKit(s); return; }
       servicos.splice(servicos.indexOf(s), 1); box.remove(); renumera();
     });
-    ligaKit(s, d.kit);
+    var kit = d.kit;
+    if (!kit && d.prod) kit = { p: [["Produtos (valor informado antes)", d.prod, "1", "1"]], d: [] };
+    ligaKit(s, kit);
     servicos.push(s); $("pr-servicos").appendChild(box); renumera();
     return s;
   }
@@ -169,7 +171,7 @@
       (kit.d || []).forEach(function (v, i) { if (s.kit.desc[i]) s.kit.desc[i].value = v ? brl(v / 100) : ""; });
     }
     somaKit(s, true);
-    if (kit && !temKit(s)) box.querySelector(".pr-kit").open = false;
+    // aberta sempre que o serviço ainda não tem produtos lançados
   }
   function temKit(s) { return s.kit.linhas.some(function (k) { return centavos(k.valor.value) || k.uso.value; }) || s.kit.desc.some(function (el) { return centavos(el.value); }); }
   function somaKit(s, inicio) {
@@ -186,11 +188,7 @@
     s.kit.prodTot = prodTot; s.kit.descTot = descTot;
     s.box.querySelector(".pk-total").textContent = brl(tot);
     s.box.querySelector(".pk-aviso").textContent = aviso;
-    var usa = temKit(s);
-    s.prod.readOnly = usa; s.prod.closest("label").classList.toggle("pr-auto", usa);
-    if (usa) s.prod.value = tot ? brl(tot) : "";
-    else if (!inicio && s.prod.dataset.kit) s.prod.value = "";
-    s.prod.dataset.kit = usa ? "1" : "";
+    s.prod.value = tot ? brl(tot) : "";
   }
   function kitSnap(s) {
     return { p: s.kit.linhas.map(function (k) { return [k.nome.value.trim(), centavos(k.valor.value), k.emb.value, k.uso.value]; }),
