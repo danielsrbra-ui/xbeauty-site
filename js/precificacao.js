@@ -121,17 +121,80 @@
       '<label>Produtos usados (R$)<input class="pr-prod" inputmode="numeric" placeholder="R$ 0,00" /></label>' +
       '<label>Comissão do profissional (%)<input class="pr-com" inputmode="decimal" placeholder="ex.: 40" /></label>' +
       '<label>Preço que cobra hoje (opcional)<input class="pr-atual-in" inputmode="numeric" placeholder="R$ 0,00" /></label>' +
-      '</div>';
+      '</div>' + kitHtml();
     var s = { box: box, nome: box.querySelector(".pr-nome"), min: box.querySelector(".pr-min"), prod: box.querySelector(".pr-prod"), com: box.querySelector(".pr-com"), atual: box.querySelector(".pr-atual-in") };
     dinheiro(s.prod); dinheiro(s.atual);
     s.min.addEventListener("input", function () { s.min.value = s.min.value.replace(/\D/g, "").slice(0, 4); });
     s.nome.value = d.nome || ""; s.min.value = d.min || ""; s.prod.value = d.prod ? brl(d.prod / 100) : ""; s.com.value = d.com != null && d.com !== "" ? String(d.com).replace(".", ",") : ""; s.atual.value = d.atual ? brl(d.atual / 100) : "";
     box.querySelector(".pr-del").addEventListener("click", function () {
-      if (servicos.length === 1) { s.nome.value = s.min.value = s.prod.value = s.com.value = s.atual.value = ""; return; }
+      if (servicos.length === 1) { s.nome.value = s.min.value = s.prod.value = s.com.value = s.atual.value = ""; box.querySelectorAll(".pr-kit input").forEach(function (i) { i.value = ""; }); somaKit(s); return; }
       servicos.splice(servicos.indexOf(s), 1); box.remove(); renumera();
     });
+    ligaKit(s, d.kit);
     servicos.push(s); $("pr-servicos").appendChild(box); renumera();
     return s;
+  }
+
+  // ---------- calculadora de produtos e descartáveis (dentro de cada serviço) ----------
+  // custo de cada produto = preço da embalagem ÷ tamanho da embalagem × quantidade usada
+  var N_PROD = 6, DESC = ["Luvas", "Touca", "Capa descartável", "Outros descartáveis"];
+  function kitHtml() {
+    var linhas = "";
+    for (var i = 0; i < N_PROD; i++) {
+      linhas += '<div class="pr-kit-linha"><input class="pk-nome" maxlength="50" placeholder="Nome do produto ' + (i + 1) + '" aria-label="Nome do produto ' + (i + 1) + '" />' +
+        '<label><span>Preço da embalagem</span><input class="pk-valor" inputmode="numeric" placeholder="R$ 0,00" /></label>' +
+        '<label><span>Tamanho (g ou ml)</span><input class="pk-emb" inputmode="decimal" placeholder="ex.: 1000" /></label>' +
+        '<label><span>Usa no serviço (g ou ml)</span><input class="pk-uso" inputmode="decimal" placeholder="ex.: 60" /></label>' +
+        '<output class="pk-custo">R$ 0,00</output></div>';
+    }
+    var desc = DESC.map(function (n) { return '<label><span>' + n + ' (R$ por atendimento)</span><input class="pk-desc" inputmode="numeric" placeholder="R$ 0,00" /></label>'; }).join("");
+    return '<details class="pr-kit" open><summary><span>Calcular produtos e descartáveis</span><b class="pk-total">R$ 0,00</b></summary>' +
+      '<p class="pr-dica">Coloque quanto você paga pela embalagem, o tamanho dela (em gramas ou ml) e quanto usa neste serviço. O custo de cada produto é calculado sozinho. Deixe em branco as linhas que não usar.</p>' +
+      '<div class="pr-kit-lista">' + linhas + '</div>' +
+      '<p class="pr-kit-sub">Descartáveis usados em cada atendimento</p><div class="pr-kit-desc">' + desc + '</div>' +
+      '<p class="pk-aviso cf-erro"></p></details>';
+  }
+  function ligaKit(s, kit) {
+    var box = s.box;
+    s.kit = { linhas: [], desc: [].slice.call(box.querySelectorAll(".pk-desc")) };
+    [].forEach.call(box.querySelectorAll(".pr-kit-linha"), function (l) {
+      var k = { nome: l.querySelector(".pk-nome"), valor: l.querySelector(".pk-valor"), emb: l.querySelector(".pk-emb"), uso: l.querySelector(".pk-uso"), out: l.querySelector(".pk-custo") };
+      dinheiro(k.valor, function () { somaKit(s); });
+      [k.emb, k.uso].forEach(function (el) { el.addEventListener("input", function () { el.value = el.value.replace(/[^\d,.]/g, "").slice(0, 8); somaKit(s); }); });
+      s.kit.linhas.push(k);
+    });
+    s.kit.desc.forEach(function (el) { dinheiro(el, function () { somaKit(s); }); });
+    if (kit) {
+      (kit.p || []).forEach(function (v, i) { var k = s.kit.linhas[i]; if (!k) return; k.nome.value = v[0] || ""; k.valor.value = v[1] ? brl(v[1] / 100) : ""; k.emb.value = v[2] || ""; k.uso.value = v[3] || ""; });
+      (kit.d || []).forEach(function (v, i) { if (s.kit.desc[i]) s.kit.desc[i].value = v ? brl(v / 100) : ""; });
+    }
+    somaKit(s, true);
+    if (kit && !temKit(s)) box.querySelector(".pr-kit").open = false;
+  }
+  function temKit(s) { return s.kit.linhas.some(function (k) { return centavos(k.valor.value) || k.uso.value; }) || s.kit.desc.some(function (el) { return centavos(el.value); }); }
+  function somaKit(s, inicio) {
+    var tot = 0, prodTot = 0, descTot = 0, aviso = "";
+    s.kit.linhas.forEach(function (k, i) {
+      var v = centavos(k.valor.value) / 100, emb = num(k.emb.value), uso = num(k.uso.value), c = 0;
+      if (v && emb > 0 && uso >= 0) c = v / emb * (uso || 0);
+      else if (v && (k.uso.value || k.emb.value) && !(emb > 0)) aviso = aviso || "Informe o tamanho da embalagem do produto " + (i + 1) + ".";
+      if (emb > 0 && uso > emb) aviso = aviso || "No produto " + (i + 1) + ", a quantidade usada é maior que a embalagem. Confira.";
+      k.out.textContent = brl(c); prodTot += c;
+    });
+    s.kit.desc.forEach(function (el) { descTot += centavos(el.value) / 100; });
+    tot = Math.round((prodTot + descTot) * 100) / 100;
+    s.kit.prodTot = prodTot; s.kit.descTot = descTot;
+    s.box.querySelector(".pk-total").textContent = brl(tot);
+    s.box.querySelector(".pk-aviso").textContent = aviso;
+    var usa = temKit(s);
+    s.prod.readOnly = usa; s.prod.closest("label").classList.toggle("pr-auto", usa);
+    if (usa) s.prod.value = tot ? brl(tot) : "";
+    else if (!inicio && s.prod.dataset.kit) s.prod.value = "";
+    s.prod.dataset.kit = usa ? "1" : "";
+  }
+  function kitSnap(s) {
+    return { p: s.kit.linhas.map(function (k) { return [k.nome.value.trim(), centavos(k.valor.value), k.emb.value, k.uso.value]; }),
+      d: s.kit.desc.map(function (el) { return centavos(el.value); }) };
   }
   $("pr-add").addEventListener("click", function () { addServico().nome.focus(); });
   dinheiro($("pr-hora"));
@@ -140,7 +203,7 @@
     return {
       v: 1,
       base: { hora: centavos($("pr-hora").value), imposto: $("pr-imposto").value, cartao: $("pr-cartao").value, margem: $("pr-margem").value },
-      servicos: servicos.map(function (s) { return { nome: s.nome.value.trim(), min: s.min.value, prod: centavos(s.prod.value), com: s.com.value, atual: centavos(s.atual.value) }; })
+      servicos: servicos.map(function (s) { return { nome: s.nome.value.trim(), min: s.min.value, prod: centavos(s.prod.value), com: s.com.value, atual: centavos(s.atual.value), kit: temKit(s) ? kitSnap(s) : null }; })
         .filter(function (s) { return s.nome || s.min || s.prod || s.atual; })
     };
   }
@@ -188,7 +251,7 @@
     var res = lista.map(function (s) {
       var min = +s.min.value, prod = centavos(s.prod.value) / 100, com = pct(s.com), atual = centavos(s.atual.value) / 100;
       var tempo = hora * min / 60, base = tempo + prod, varPct = com + car + imp, P = varPct + mar;
-      var r = { nome: s.nome.value.trim(), min: min, prod: prod, com: com, atual: atual, tempo: tempo, base: base, varPct: varPct };
+      var r = { nome: s.nome.value.trim(), min: min, prod: prod, com: com, atual: atual, tempo: tempo, base: base, varPct: varPct, kit: temKit(s) ? { p: s.kit.prodTot, d: s.kit.descTot } : null };
       if (P >= 1) { r.invalido = true; return r; }
       r.preco = base / (1 - P); r.minimo = base / (1 - varPct);
       if (atual) { r.lucroAtual = atual - base - atual * varPct; r.margemAtual = r.lucroAtual / atual; }
@@ -210,10 +273,10 @@
         corpo.querySelector(".pr-preco b").textContent = brl(r.preco);
         corpo.querySelector(".pr-preco p").textContent = "Mínimo para não ter prejuízo: " + brl(r.minimo) + " (lucro zero).";
         var linhas = [
-          ["Custo do tempo na cadeira (" + r.min + " min)", r.tempo], ["Produtos usados", r.prod],
+          ["Custo do tempo na cadeira (" + r.min + " min)", r.tempo]].concat(r.kit ? [["Produtos usados", r.kit.p], ["Descartáveis", r.kit.d]] : [["Produtos usados", r.prod]]).concat([
           ["Comissão do profissional (" + pctTxt(r.com) + ")", r.preco * r.com], ["Taxa do cartão (" + pctTxt(car) + ")", r.preco * car],
           ["Impostos (" + pctTxt(imp) + ")", r.preco * imp], ["Lucro do salão (" + pctTxt(mar) + ")", r.preco * mar, "lucro"]
-        ];
+        ]);
         var lb = corpo.querySelector(".pr-linhas");
         linhas.forEach(function (x) { var d = document.createElement("div"); if (x[2]) d.className = x[2]; d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = x[0]; d.lastChild.textContent = brl(x[1]); lb.appendChild(d); });
         if (r.atual) {
