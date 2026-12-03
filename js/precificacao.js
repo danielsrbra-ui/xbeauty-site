@@ -311,6 +311,7 @@
     var comResumo = function () { var s = snapshot(); s.resultado = resumo; s.hora = hora; return s; };
     ultimo = { status: "Lead Verificado — Calculadora Precificação (Concluiu)", precificacao: comResumo(), _comResumo: comResumo };
     salva({ status: ultimo.status, precificacao: ultimo.precificacao });
+    window.xbTrack && window.xbTrack("calculo_precificacao", { servicos: ok.length }); 
     var sv = $("pr-salvar"); sv.classList.remove("salvo"); sv.disabled = false; sv.textContent = "Salvar no meu cadastro"; $("pr-salvo").textContent = "";
   });
 

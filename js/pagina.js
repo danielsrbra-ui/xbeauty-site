@@ -64,6 +64,7 @@
     e.preventDefault();
     if (!this.reportValidity()) return;
     var v = function (id) { return ($(id).value || "").trim(); };
+    window.xbTrack && window.xbTrack("generate_lead", { origem: "analise_gratuita", interesse: v("interest-area") }); 
     var msg = ["Olá, XBEAUTY Consultoria! Gostaria de solicitar atendimento:",
       "• Interesse: " + v("interest-area"), "• Nome: " + v("owner-name"), "• Salão: " + v("salon-name"),
       "• Equipe: " + v("team-size"), v("audit-notes") && "• Observações: " + v("audit-notes")].filter(Boolean).join("\n");
@@ -72,6 +73,7 @@
   });
   if ($("news-form")) $("news-form").addEventListener("submit", function (e) {
     e.preventDefault(); if (!this.reportValidity()) return;
+    window.xbTrack && window.xbTrack("inscricao_conteudos"); 
     window.open(waLink("Olá, XBEAUTY! Sou " + $("news-nome").value.trim() + " e quero receber conteúdos de gestão para o meu salão."), "_blank", "noopener");
   });
 

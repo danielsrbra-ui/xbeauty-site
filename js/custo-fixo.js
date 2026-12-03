@@ -184,6 +184,7 @@
         throw new Error("Não encontramos cadastro com esse e-mail. Faça o cadastro completo.");
       } else {
         salvaLead({ status: "Lead Verificado — Calculadora Custo Fixo (Iniciou)" });
+        window.xbTrack && window.xbTrack("generate_lead", { origem: "calculadora_custo_fixo" }); 
       }
       try { localStorage.setItem(SESSAO_KEY, JSON.stringify({ t: Date.now(), dados: dados })); } catch (e) {}
       abreCalculadora(linha);
@@ -400,6 +401,7 @@
     ultimoCalculo = { status: "Lead Verificado — Calculadora Custo Fixo (Concluiu)", custos: custos, por_bloco: s.porBloco, total_mensal: cent(r.total), dias_abertos: dias, cadeiras: cad,
       profissionais: prof, horas_dia: horas, custo_hora_cadeira: cent(r.hora), calculo: snapshot() };
     salvaLead(ultimoCalculo); // registro automático do resultado (para a XBEAUTY)
+    window.xbTrack && window.xbTrack("calculo_custo_fixo", { cadeiras: cad, profissionais: prof }); 
     // a próxima calculadora lê estes números (mesmo navegador)
     try { localStorage.setItem("xb_custo_fixo", JSON.stringify({ t: Date.now(), total_mensal: ultimoCalculo.total_mensal, custo_hora_cadeira: ultimoCalculo.custo_hora_cadeira, dias: dias, horas_dia: horas, cadeiras: cad, profissionais: prof })); } catch (e) {}
     var sv = $("r-salvar"); sv.classList.remove("salvo"); sv.disabled = false; sv.textContent = "Salvar no meu cadastro"; $("r-salvo").textContent = "";

@@ -48,7 +48,7 @@
   try { jaViu = sessionStorage.getItem(CHAVE) === "1"; } catch (e) {}
   if (!jaViu) {
     setTimeout(function () {
-      if (document.querySelector(".modal.open, .menu-overlay.open")) return;
+      if (document.querySelector(".modal.open, .menu-overlay.open, .ck.aberto")) return;
       abrir(true);
       try { sessionStorage.setItem(CHAVE, "1"); } catch (e) {}
       // no celular a mensagem aparece só por alguns segundos e some ao rolar a página
