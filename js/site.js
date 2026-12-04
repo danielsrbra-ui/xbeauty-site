@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   var CFG = window.XBEAUTY || {};
-  var WA = CFG.whatsapp || "5521996876205";
+  var WA = CFG.whatsapp || "5511973215736";
   var $ = function (id) { return document.getElementById(id); };
   var waLink = function (t) { return "https://wa.me/" + WA + (t ? "?text=" + encodeURIComponent(t) : ""); };
   var brl = function (v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };

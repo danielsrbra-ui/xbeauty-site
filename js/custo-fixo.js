@@ -391,7 +391,7 @@
     var msg = "Olá! Sou " + dados.nome + ", do " + dados.estabelecimento + ". Usei a Calculadora de Custo Fixo da XBEAUTY:\n" +
       "• Custo fixo mensal: " + brl(r.total) + "\n• Custo por dia de porta aberta: " + brl(r.dia) + " (" + dias + " dias)\n• Custo por cadeira: " + brl(r.cadeira) + " (" + cad + " cadeiras)\n• Custo da hora de cada cadeira: " + brl(r.hora) + " (" + prof + " profissionais, " + nHoras + " h por dia)\n" +
       "• Maior peso: " + maior.nome + "\nQuero aprofundar meus números no Diagnóstico X.";
-    $("r-whats").href = "https://wa.me/" + (CFG.whatsapp || "5521996876205") + "?text=" + encodeURIComponent(msg);
+    $("r-whats").href = "https://wa.me/" + (CFG.whatsapp || "5511973215736") + "?text=" + encodeURIComponent(msg);
 
     $("cf-resultado").classList.remove("hidden");
     $("cf-resultado").scrollIntoView({ behavior: "smooth", block: "start" });

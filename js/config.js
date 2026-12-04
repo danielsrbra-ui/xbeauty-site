@@ -4,8 +4,8 @@
    ============================================================= */
 window.XBEAUTY = {
   // WhatsApp só com números: 55 + DDD + número
-  whatsapp: "5521996876205",
-  whatsappTexto: "(21) 99687-6205",
+  whatsapp: "5511973215736",
+  whatsappTexto: "(11) 97321-5736",
 
   instagram: "xbeautyconsultoriapro",
 

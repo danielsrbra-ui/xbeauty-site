@@ -303,7 +303,7 @@
     var msg = "Olá! " + (nomeLead ? "Sou " + nomeLead + (est ? ", do " + est : "") + ". " : "") + "Usei a Calculadora de Precificação da XBEAUTY (custo da hora: " + brl(hora) + "):\n" +
       ok.map(function (r) { return "• " + r.nome + ": sugerido " + brl(r.preco) + (r.atual ? " (cobro hoje " + brl(r.atual) + ")" : ""); }).join("\n") +
       "\nQuero ajuda para ajustar os meus preços no Diagnóstico X.";
-    $("pr-whats").href = "https://wa.me/" + (CFG.whatsapp || "5521996876205") + "?text=" + encodeURIComponent(msg);
+    $("pr-whats").href = "https://wa.me/" + (CFG.whatsapp || "5511973215736") + "?text=" + encodeURIComponent(msg);
 
     $("pr-resultado").classList.remove("hidden");
     $("pr-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
