@@ -447,3 +447,30 @@
     else igCarrega();
   }
 })();
+
+/* Botão de site indisponível (ex.: Instituto Cacho Natural): mostra uma mensagem de erro em vez de abrir uma página */
+(function () {
+  var caixa = null;
+  function fecha() { if (caixa) caixa.classList.remove("aberto"); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-site-erro]");
+    if (!b) return;
+    e.preventDefault();
+    var nome = b.getAttribute("data-site-erro");
+    if (!caixa) {
+      caixa = document.createElement("div");
+      caixa.className = "erro-site"; caixa.setAttribute("role", "alertdialog"); caixa.setAttribute("aria-modal", "true"); caixa.setAttribute("aria-labelledby", "erro-site-titulo");
+      caixa.innerHTML = '<div class="erro-site-fundo" data-erro-fecha></div><div class="erro-site-card">' +
+        '<span class="erro-site-ico" aria-hidden="true">!</span>' +
+        '<h3 id="erro-site-titulo">Site indisponível</h3><p></p>' +
+        '<button type="button" class="cf-btn" data-erro-fecha>Entendi</button></div>';
+      document.body.appendChild(caixa);
+      caixa.addEventListener("click", function (ev) { if (ev.target.closest("[data-erro-fecha]")) fecha(); });
+      document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fecha(); });
+    }
+    caixa.querySelector("p").textContent = "Não foi possível abrir o site do " + nome + ". Ele está indisponível no momento.";
+    caixa.classList.add("aberto");
+    setTimeout(function () { caixa.querySelector("button").focus(); }, 50);
+    window.xbTrack && window.xbTrack("clique_site_marca", { marca: nome, resultado: "indisponivel" });
+  });
+})();
